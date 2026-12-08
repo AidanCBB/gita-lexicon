@@ -1,42 +1,40 @@
 #!/usr/bin/env python3
 """Build the "Ask the Gita" Siri shortcut as an unsigned .shortcut (binary plist).
-Steps: Dictate Text -> strip to [a-z0-9-] -> lowercase -> open PAGE#word.
+
+Chain (each action takes the previous one's output; no text tokens):
+  Dictate Text -> strip to [a-z0-9-] -> lowercase -> wrap into PAGE?q=<word> -> Open URLs
+
+usage: build_shortcut.py PAGE_URL NAME [--test "spoken text"]
+  --test replaces Dictate Text with a fixed Text action and returns the URL
+  instead of opening it, so `shortcuts run NAME -o out.txt` shows the result.
 Sign afterwards with: shortcuts sign --mode anyone --input X.unsigned.shortcut --output X.shortcut
 """
 import plistlib, uuid, sys
-PAGE = sys.argv[1] if len(sys.argv) > 1 else "https://claude.ai/artifact/VACrNYVg8NdASBnrXjCPkd"
-NAME = sys.argv[2] if len(sys.argv) > 2 else "Ask the Gita"
-prefix = PAGE + "#"
+args = sys.argv[1:]
+test = None
+if "--test" in args:
+    i = args.index("--test"); test = args[i + 1]; del args[i:i + 2]
+PAGE = args[0] if args else "https://aidancbb.github.io/gita-lexicon/"
+NAME = args[1] if len(args) > 1 else "Ask the Gita"
 
-def out(name, uid):
-    return {"OutputName": name, "OutputUUID": uid, "Type": "ActionOutput"}
-def att(name, uid):
-    return {"Value": out(name, uid), "WFSerializationType": "WFTextTokenAttachment"}
 def action(ident, **params):
+    params.setdefault("UUID", str(uuid.uuid4()).upper())
     return {"WFWorkflowActionIdentifier": ident, "WFWorkflowActionParameters": params}
+def replace(find, repl):
+    return action("is.workflow.actions.text.replace", WFReplaceTextFind=find, WFReplaceTextReplace=repl,
+                  WFReplaceTextRegularExpression=True, WFReplaceTextCaseSensitive=False)
 
-u_dict, u_r1, u_r2, u_case, u_url = (str(uuid.uuid4()).upper() for _ in range(5))
+first = (action("is.workflow.actions.gettext", WFTextActionText=test) if test is not None
+         else action("is.workflow.actions.dictatetext", WFDictateTextStopListening="After Pause", WFSpeechLanguage="en-US"))
 actions = [
-    action("is.workflow.actions.dictatetext", UUID=u_dict,
-           WFDictateTextStopListening="After Pause", WFSpeechLanguage="en-US"),
-    # anything that is not a letter or digit becomes a single hyphen
-    action("is.workflow.actions.text.replace", UUID=u_r1,
-           WFInput=att("Dictated Text", u_dict),
-           WFReplaceTextFind="[^A-Za-z0-9]+", WFReplaceTextReplace="-",
-           WFReplaceTextRegularExpression=True, WFReplaceTextCaseSensitive=False),
-    # drop hyphens at the ends
-    action("is.workflow.actions.text.replace", UUID=u_r2,
-           WFInput=att("Updated Text", u_r1),
-           WFReplaceTextFind="^-+|-+$", WFReplaceTextReplace="",
-           WFReplaceTextRegularExpression=True, WFReplaceTextCaseSensitive=False),
-    action("is.workflow.actions.text.changecase", UUID=u_case,
-           text=att("Updated Text", u_r2), WFCaseType="lowercase"),
-    action("is.workflow.actions.url", UUID=u_url,
-           WFURLActionURL={"Value": {"string": prefix + "￼",
-                                     "attachmentsByRange": {"{%d, 1}" % len(prefix): out("Updated Text", u_case)}},
-                           "WFSerializationType": "WFTextTokenString"}),
-    action("is.workflow.actions.openurl", WFInput=att("URL", u_url)),
+    first,
+    replace("[^A-Za-z0-9]+", "-"),      # punctuation and spaces -> hyphen
+    replace("^-+|-+$", ""),             # trim hyphens at the ends
+    action("is.workflow.actions.text.changecase", WFCaseType="lowercase"),
+    replace("^(.*)$", PAGE + "?q=$1"),  # wrap the word into the page address
 ]
+if test is None:
+    actions.append(action("is.workflow.actions.openurl"))
 wf = {
     "WFWorkflowName": NAME,
     "WFWorkflowClientVersion": "2605.0.5",
@@ -51,6 +49,7 @@ wf = {
     "WFWorkflowOutputContentItemClasses": [],
     "WFWorkflowActions": actions,
 }
-with open(NAME + ".unsigned.shortcut", "wb") as f:
+fn = NAME + ".unsigned.shortcut"
+with open(fn, "wb") as f:
     plistlib.dump(wf, f, fmt=plistlib.FMT_BINARY)
-print("wrote", NAME + ".unsigned.shortcut ->", prefix)
+print("wrote", fn)

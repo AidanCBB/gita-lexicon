@@ -168,6 +168,7 @@ const initial=decodeURIComponent(location.hash.slice(1))||params.get("q")||param
 if(initial){input.value=initial;lookup(initial,{speak:true,scroll:false});}
 else{show("dharma",{scroll:false,speak:false});input.value="";document.title="Gita Lexicon";}
 // The hosting frame may set the hash a moment after load (Siri handoff); check again.
+(function(){const d=$("#diag");if(!d)return;const how=navigator.standalone?"home-screen app":"browser tab";d.textContent=`This page opened as a ${how}. Address received: ${location.href}. Word read from it: ${initial?JSON.stringify(initial):"none"}.`;})();
 let lastHashTried=initial;function recheckHash(){const h=decodeURIComponent(location.hash.slice(1)).trim();if(h&&h!==currentKey&&h!==lastHashTried){lastHashTried=h;input.value=h;lookup(h,{speak:true,scroll:false});}}
 window.addEventListener("pageshow",recheckHash);setTimeout(recheckHash,600);setTimeout(recheckHash,2000);
 })();
