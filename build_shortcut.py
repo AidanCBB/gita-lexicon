@@ -5,7 +5,7 @@ Sign afterwards with: shortcuts sign --mode anyone --input X.unsigned.shortcut -
 """
 import plistlib, uuid, sys
 PAGE = sys.argv[1] if len(sys.argv) > 1 else "https://claude.ai/artifact/VACrNYVg8NdASBnrXjCPkd"
-NAME = "Ask the Gita"
+NAME = sys.argv[2] if len(sys.argv) > 2 else "Ask the Gita"
 prefix = PAGE + "#"
 
 def out(name, uid):
