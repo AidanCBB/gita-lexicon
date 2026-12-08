@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gita Lexicon</title>
+<meta name="claude:search" content="A voice-friendly Sanskrit dictionary for studying the Bhagavad Gita. Type or say a word such as prakriti, dharma or brahman and get a plain-language first-principles definition, what the Gita teaches about it with verse references, a note on practice, and links to the shlokas. Works as a home-screen web app on a phone and as the target of a Siri shortcut. Also called a Gita glossary or concept dictionary.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gita">
+<meta name="theme-color" content="#1F6F8B">
+<link rel="apple-touch-icon" href="data:image/png;base64,__ICON__">
+<link rel="icon" href="data:image/png;base64,__ICON__">
+<link rel="manifest" href='data:application/manifest+json,{"name":"Gita Lexicon","short_name":"Gita","display":"standalone","start_url":".","background_color":"%23EEF1EC","theme_color":"%231F6F8B","icons":[{"src":"data:image/png;base64,__ICON__","sizes":"180x180","type":"image/png"}]}'>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400..900;1,400..900&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Tiro+Devanagari+Sanskrit:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* palm-leaf page, peacock accent, marigold for Sanskrit. Single column, phone first. */
+  --bg:#EEF1EC; --surface:#FFFFFF; --ink:#172420; --muted:#5C6B65;
+  --accent:#1F6F8B; --accent-ink:#FFFFFF; --accent2:#B8781A; --line:#D3DAD4; --soft:#E3EAE5;
+  --display:"Alegreya",Georgia,"Times New Roman",serif;
+  --body:"Alegreya Sans","Helvetica Neue",Arial,sans-serif;
+  --dev:"Tiro Devanagari Sanskrit","Devanagari Sangam MN","Kohinoor Devanagari",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1A1D; --surface:#17262A; --ink:#E7EEEA; --muted:#9BAAA4;
+    --accent:#6CB8D0; --accent-ink:#0E1A1D; --accent2:#E3AB45; --line:#27393D; --soft:#1F3034;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1A1D; --surface:#17262A; --ink:#E7EEEA; --muted:#9BAAA4;
+  --accent:#6CB8D0; --accent-ink:#0E1A1D; --accent2:#E3AB45; --line:#27393D; --soft:#1F3034;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--body); font-size:17px; line-height:1.5;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-text-size-adjust:100%;
+}
+a{color:var(--accent)}
+button{font:inherit}
+.wrap{max-width:680px;margin:0 auto;padding:16px 16px 48px}
+header.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+header.top h1{font-family:var(--display);font-weight:600;font-size:28px;margin:0;letter-spacing:.01em;text-wrap:balance}
+header.top h1 .om{font-family:var(--dev);color:var(--accent2);margin-right:6px}
+header.top .sub{color:var(--muted);font-size:15px;margin:0}
+
+form.search{display:flex;gap:8px;align-items:stretch;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 10px}
+form.search .field{flex:1;display:flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 6px 0 14px;min-width:0}
+form.search input{flex:1;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:18px;padding:12px 0;min-width:0}
+form.search input::placeholder{color:var(--muted)}
+.iconbtn{border:0;background:transparent;color:var(--accent);width:44px;height:44px;border-radius:12px;display:grid;place-items:center;cursor:pointer}
+.iconbtn:hover{background:var(--soft)}
+.iconbtn:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.iconbtn svg{width:22px;height:22px}
+.iconbtn.listening{background:var(--accent);color:var(--accent-ink);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}50%{box-shadow:0 0 0 10px transparent}}
+@media (prefers-reduced-motion:reduce){.iconbtn.listening{animation:none}}
+.go{border:0;background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:0 16px;font-weight:600;cursor:pointer}
+.status{min-height:22px;color:var(--muted);font-size:15px;margin:0 0 10px}
+.status.err{color:#A23B2A}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.bar .status{margin:0;flex:1}
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-size:15px;color:var(--muted);white-space:nowrap}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;transition:background .15s}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked+.track{background:var(--accent)}
+.switch input:checked+.track::after{transform:translateX(18px)}
+.switch input:checked~.label,.switch:has(input:checked) .label{color:var(--ink)}
+.switch input:focus-visible+.track{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.switch .track,.switch .track::after{transition:none}}
+:root[data-theme="dark"] .status.err,:root:not([data-theme="light"]) .status.err{color:#E68A77}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .status.err{color:#A23B2A}}
+
+.entry{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 20px 8px;margin:0 0 20px}
+.entry .dev{font-family:var(--dev);font-size:44px;line-height:1.15;color:var(--accent2);margin:0 0 2px}
+.entry h2{font-family:var(--display);font-weight:600;font-size:30px;margin:0;line-height:1.15;text-wrap:balance}
+.entry .en{font-size:19px;margin:8px 0 14px;color:var(--ink);line-height:1.4}
+.entry .tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.chip,.chipbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px;text-decoration:none;cursor:pointer;line-height:1.2}
+.chip:hover,.chipbtn:hover{border-color:var(--accent)}
+.chipbtn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip .ref{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+.entry section{border-top:1px solid var(--line);padding:16px 0}
+.entry h3{font-family:var(--body);text-transform:uppercase;letter-spacing:.08em;font-size:12.5px;font-weight:700;color:var(--muted);margin:0 0 8px}
+.entry p{margin:0;max-width:62ch}
+.teach{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.teach li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
+.teach a.ref{font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent);text-decoration:none;background:var(--soft);border-radius:8px;padding:2px 8px;white-space:nowrap}
+.teach a.ref:hover{text-decoration:underline}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.alts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;color:var(--muted);font-size:15px}
+
+.browse h2,.setup h2{font-family:var(--display);font-weight:600;font-size:22px;margin:24px 0 8px}
+.group{margin:0 0 14px}
+.group h3{font-family:var(--body);text-transform:uppercase;letter-spacing:.08em;font-size:12.5px;color:var(--muted);margin:0 0 8px;font-weight:700}
+.group .chips .chipbtn{font-family:var(--display);font-size:16px}
+details.setup{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:4px 20px;margin:20px 0 0}
+details.setup summary{cursor:pointer;font-family:var(--display);font-weight:600;font-size:20px;padding:12px 0}
+details.setup ol{padding-left:22px;margin:8px 0 16px}
+details.setup li{margin:6px 0}
+details.setup code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--soft);padding:2px 6px;border-radius:6px}
+.toggle{display:flex;align-items:center;gap:10px;margin:10px 0 16px}
+.toggle input{width:20px;height:20px;accent-color:var(--accent)}
+footer.note{color:var(--muted);font-size:14px;margin:28px 0 0;line-height:1.5}
+.unknown{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;margin:0 0 20px}
+.unknown h2{font-family:var(--display);font-size:24px;margin:0 0 6px}
+.unknown p{margin:0 0 12px;color:var(--muted)}
+.sr-only{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <h1><span class="om">ॐ</span>Gita Lexicon</h1>
+  <p class="sub">Say or type a Sanskrit word from the Gita</p>
+</header>
+
+<form class="search" id="searchForm" autocomplete="off">
+  <div class="field">
+    <label class="sr-only" for="q">Word to define</label>
+    <input id="q" name="q" type="search" placeholder="prakriti, dharma, brahman…" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <button type="button" class="iconbtn" id="micBtn" title="Speak a word" aria-label="Speak a word">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+    </button>
+  </div>
+  <button type="submit" class="go">Define</button>
+</form>
+<div class="bar">
+  <p class="status" id="status" aria-live="polite"></p>
+  <label class="switch" for="autoSpeak"><span class="label">Read aloud</span><input type="checkbox" id="autoSpeak" role="switch" checked><span class="track" aria-hidden="true"></span></label>
+</div>
+
+<main id="result"></main>
+
+<section class="browse" id="browse" aria-label="Browse all concepts">
+  <h2>Browse the concepts</h2>
+  <div id="groups"></div>
+</section>
+
+<details class="setup" id="setup">
+  <summary>Hands-free with Siri, and a home-screen icon</summary>
+  <p style="margin:8px 0 12px;color:var(--muted)">The <strong>Read aloud</strong> switch under the search box decides whether every definition is spoken when it opens, whether you typed it, tapped it, or came in through Siri.</p>
+  <h3 style="margin:8px 0 4px">Put it on your home screen</h3>
+  <ol>
+    <li>Open this page in Safari on your iPhone.</li>
+    <li>Tap the Share button, then <strong>Add to Home Screen</strong>.</li>
+    <li>Name it <strong>Gita</strong> and tap Add. It opens full screen like an app.</li>
+  </ol>
+  <h3 style="margin:8px 0 4px">Say "Hey Siri, Ask the Gita"</h3>
+  <p style="margin:0 0 8px;color:var(--muted)">Siri listens on the phone's low-power chip, so nothing here drains the battery. Install the ready-made shortcut with one tap:</p>
+  <p style="margin:0 0 8px"><a class="chip" href="Ask-the-Gita.shortcut" download="Ask the Gita.shortcut">Get the Ask the Gita shortcut ↓</a></p>
+  <ol>
+    <li>Tap the link above. Safari downloads the file; open it from the Downloads arrow at the top of Safari, or from the Files app.</li>
+    <li>Tap <strong>Add Shortcut</strong>.</li>
+    <li>Run it once by tapping it in the Shortcuts app, and allow it to open Safari when asked. Siri only offers a shortcut by voice after it has run once.</li>
+  </ol>
+  <p style="margin:0 0 16px;color:var(--muted)">Now say <strong>"Hey Siri, Ask the Gita"</strong>, wait for the chime, and say the word. If Siri answers with a web search instead, say <strong>"Hey Siri, run Ask the Gita"</strong>; the word "run" forces it to look for a shortcut. The page opens on the definition and reads it aloud. If iOS blocks the audio on first open, tap <em>Read aloud</em> once; it will work from then on. Siri cannot take the word in the same breath without a native app, so it is two short steps.</p>
+  <details style="margin:0 0 16px">
+    <summary style="color:var(--muted)">Build the shortcut by hand instead</summary>
+    <ol>
+      <li>Copy this page's address from the address bar.</li>
+      <li>Open the <strong>Shortcuts</strong> app and tap <strong>+</strong> to make a new shortcut.</li>
+      <li>Add <strong>Dictate Text</strong>. Set <em>Stop Listening</em> to <em>After Pause</em>.</li>
+      <li>Add <strong>Replace Text</strong> with <em>Regular Expression</em> on: find <code>[^A-Za-z0-9]+</code>, replace with <code>-</code>. Its input is <em>Dictated Text</em>.</li>
+      <li>Add <strong>Change Case</strong> to <em>lowercase</em>.</li>
+      <li>Add <strong>Text</strong>: paste the page address, type <code>#</code>, then insert the <em>Updated Text</em> variable right after it, with no space.</li>
+      <li>Add <strong>Open URLs</strong> and point it at that Text.</li>
+      <li>Name it <strong>Ask the Gita</strong>. Avoid names with "define" or "search": Siri treats those as requests for its own dictionary or the web.</li>
+    </ol>
+  </details>
+  <h3 style="margin:8px 0 4px">Press-and-speak inside the page</h3>
+  <p style="margin:0 0 16px;color:var(--muted)">The microphone button uses the browser's own speech recognition, so it needs Safari or Chrome and a one-time permission to use the microphone.</p>
+</details>
+
+<footer class="note">
+  Verse links open holy-bhagavad-gita.org. Chapter 13 is numbered with Arjuna's opening question as verse 1 (35 verses), so some printed editions will show one number lower. Definitions are written for study of the Gita; for full philological entries, each word links to Wisdom Library and the Sanskrit dictionaries at learnsanskrit.cc.
+</footer>
+</div>

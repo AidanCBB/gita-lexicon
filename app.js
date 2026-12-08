@@ -1,0 +1,173 @@
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const resultEl=$("#result"),statusEl=$("#status"),input=$("#q"),micBtn=$("#micBtn"),form=$("#searchForm"),groupsEl=$("#groups"),autoSpeakEl=$("#autoSpeak");
+const GROUPS=[["reality","Reality"],["self","The self"],["krishna","Krishna, Arjuna and the text"],["nature","Nature and the gunas"],["path","Paths and practice"],["mind","Mind and senses"],["virtue","Virtues"],["obstacle","Obstacles"],["goal","The goal"]];
+const FILLER=new Set(["gita","geeta","define","definition","meaning","meanings","mean","means","of","the","what","whats","is","in","a","an","please","word","tell","me","about","explain","look","up","search","for","to","and","hey","siri","bhagavad","bhagavat","show","open","find"]);
+const CMD=new Set([...FILLER].filter(w=>!["gita","geeta","bhagavad","bhagavat"].includes(w)));
+const byKey=new Map(LEXICON.map(e=>[e.k,e]));
+
+function norm(s){return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9\s-]/g," ").replace(/\s+/g," ").trim();}
+function phon(s){
+  s=norm(s).replace(/[\s-]+/g,"");
+  s=s.replace(/^gy|^gn/,"jn").replace(/chh|ch/g,"c").replace(/sh/g,"s").replace(/([bdgkptjc])h/g,"$1")
+     .replace(/w/g,"v").replace(/aa/g,"a").replace(/ee|ii/g,"i").replace(/oo|uu/g,"u").replace(/ri/g,"r")
+     .replace(/(.)\1+/g,"$1").replace(/a[mnh]$/,"a").replace(/h$/,"");
+  return s;
+}
+function lev(a,b){
+  if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  let prev=new Array(n+1),cur=new Array(n+1);for(let j=0;j<=n;j++)prev[j]=j;
+  for(let i=1;i<=m;i++){cur[0]=i;for(let j=1;j<=n;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));}[prev,cur]=[cur,prev];}
+  return prev[n];
+}
+const INDEX=LEXICON.map(e=>{const forms=[e.k,e.iast,...e.al].map(f=>({n:norm(f).replace(/[\s-]+/g,""),p:phon(f)}));return {e,forms};});
+function scoreEntry(ix,qn,qp){
+  let best=99;
+  for(const f of ix.forms){
+    if(f.n===qn)return 0;
+    if(f.p===qp)best=Math.min(best,1);
+    else if(qn.length>=4&&f.n.startsWith(qn))best=Math.min(best,1.5);
+    else{const d=lev(f.p,qp);const allow=Math.max(1,Math.floor(Math.max(f.p.length,qp.length)/4));if(d<=allow)best=Math.min(best,1+d);}
+  }
+  return best;
+}
+function hasDevanagari(s){return /[ऀ-ॿ]/.test(s);}
+function match(raw){
+  raw=(raw||"").trim();if(!raw)return {hits:[]};
+  if(hasDevanagari(raw)){const d=raw.replace(/[^ऀ-ॿ]/g,"");const hits=LEXICON.filter(e=>e.dev.replace(/[^ऀ-ॿ]/g,"").includes(d)).map(e=>({e,s:0}));return {hits};}
+  let words=norm(raw).split(" ").filter(w=>w&&!FILLER.has(w));
+  if(!words.length)words=norm(raw).split(" ").filter(w=>w&&!CMD.has(w));
+  if(!words.length)words=norm(raw).split(" ").filter(Boolean);
+  // Longer spans win ties: the whole phrase first, then adjacent pairs, then single words.
+  const queries=new Map();
+  queries.set(words.join(""),0);
+  if(words.length>1){for(let i=0;i<words.length-1;i++)queries.set(words[i]+words[i+1],0.25);words.forEach(w=>{if(!queries.has(w))queries.set(w,0.5);});}
+  const scores=new Map();
+  for(const [q,pen] of queries){const qp=phon(q);for(const ix of INDEX){let s=scoreEntry(ix,q,qp);if(s<99){s+=pen;const cur=scores.get(ix.e.k);if(cur===undefined||s<cur)scores.set(ix.e.k,s);}}}
+  const hits=[...scores.entries()].map(([k,s])=>({e:byKey.get(k),s})).sort((a,b)=>a.s-b.s||LEXICON.indexOf(a.e)-LEXICON.indexOf(b.e));
+  return {hits};
+}
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function verseUrl(ref){const [c,v]=ref.split(".");return `https://www.holy-bhagavad-gita.org/chapter/${c}/verse/${v}`;}
+function dictUrls(e){const w=e.k.split("-")[0];return [["Wisdom Library",`https://www.wisdomlib.org/definition/${encodeURIComponent(w)}`],["learnsanskrit.cc",`https://www.learnsanskrit.cc/translate?search=${encodeURIComponent(w)}&dir=se`]];}
+
+function render(e,alts){
+  const altHtml=alts&&alts.length?`<div class="alts"><span>Did you mean</span>${alts.map(a=>`<button type="button" class="chipbtn" data-k="${a.k}">${esc(a.iast)}</button>`).join("")}</div>`:"";
+  resultEl.innerHTML=`${altHtml}<article class="entry" id="entry">
+  <div class="dev" lang="sa">${esc(e.dev)}</div>
+  <h2>${esc(e.iast)}</h2>
+  <p class="en">${esc(e.en)}</p>
+  <div class="tools">
+    <button type="button" class="chipbtn primary" id="speakBtn">Read aloud</button>
+    ${dictUrls(e).map(([n,u])=>`<a class="chip" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("")}
+  </div>
+  <section><h3>At its root</h3><p>${esc(e.root)}</p></section>
+  <section><h3>What the Gita teaches</h3><ol class="teach">${e.teach.map(([r,t])=>`<li><a class="ref" href="${verseUrl(r)}" target="_blank" rel="noopener" title="Open verse ${r}">${r}</a><span>${esc(t)}</span></li>`).join("")}</ol></section>
+  <section><h3>In practice</h3><p>${esc(e.apply)}</p></section>
+  <section><h3>Go deeper: more shlokas</h3><div class="chips">${e.more.map(([r,t])=>`<a class="chip" href="${verseUrl(r)}" target="_blank" rel="noopener"><span class="ref">${r}</span>${esc(t)}</a>`).join("")}</div></section>
+  <section><h3>Related concepts</h3><div class="chips">${e.rel.map(k=>byKey.get(k)).filter(Boolean).map(r=>`<button type="button" class="chipbtn" data-k="${r.k}">${esc(r.iast)}</button>`).join("")}</div></section>
+  </article>`;
+  $("#speakBtn").addEventListener("click",()=>speak(e,true));
+  document.title=`${e.iast} · Gita Lexicon`;
+}
+function renderUnknown(raw,hits){
+  const sugg=hits.slice(0,6).map(h=>`<button type="button" class="chipbtn" data-k="${h.e.k}">${esc(h.e.iast)}</button>`).join("");
+  const w=encodeURIComponent(norm(raw).replace(/\s+/g,""));
+  resultEl.innerHTML=`<div class="unknown"><h2>"${esc(raw)}" is not in the Gita lexicon yet</h2>
+  <p>${sugg?"Close matches:":"Nothing close. Try another spelling, or browse below."}</p>
+  ${sugg?`<div class="chips" style="margin-bottom:14px">${sugg}</div>`:""}
+  <div class="chips"><a class="chip" href="https://www.wisdomlib.org/definition/${w}" target="_blank" rel="noopener">Wisdom Library ↗</a><a class="chip" href="https://www.learnsanskrit.cc/translate?search=${w}&dir=se" target="_blank" rel="noopener">learnsanskrit.cc ↗</a></div></div>`;
+}
+
+let currentKey=null;
+function show(key,opts){
+  const e=byKey.get(key);if(!e)return;
+  currentKey=key;
+  const alts=(opts&&opts.alts)||[];
+  render(e,alts);
+  setStatus("");
+  if(location.hash.slice(1)!==key){try{history.replaceState(null,"","#"+key);}catch(_){}}
+  if(opts&&opts.scroll!==false){resultEl.scrollIntoView({block:"start",behavior:"smooth"});}
+  if(!(opts&&opts.speak===false)&&autoSpeakEl.checked)speak(e,false);
+}
+function lookup(raw,opts){
+  opts=opts||{};
+  const {hits}=match(raw);
+  if(!hits.length){renderUnknown(raw,[]);setStatus("");return;}
+  const best=hits[0];
+  if(best.s>3){renderUnknown(raw,hits);setStatus("");return;}
+  const alts=hits.slice(1).filter(h=>h.s<=best.s+1&&h.e.k!==best.e.k).slice(0,4).map(h=>h.e);
+  input.value=best.e.iast;
+  show(best.e.k,{alts,speak:opts.speak,scroll:opts.scroll});
+}
+function setStatus(msg,err){statusEl.textContent=msg||"";statusEl.classList.toggle("err",!!err);}
+
+// Speech output
+let voicesReady=false;
+function pickVoice(){const vs=window.speechSynthesis?speechSynthesis.getVoices():[];return vs.find(v=>/en-IN/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null;}
+function speak(e,fromClick){
+  if(!("speechSynthesis" in window)){if(fromClick)setStatus("This browser cannot read aloud.",true);return;}
+  try{
+    speechSynthesis.cancel();
+    const text=`${e.iast}. ${e.en} ${e.root}`;
+    const u=new SpeechSynthesisUtterance(text);
+    const v=pickVoice();if(v)u.voice=v;u.rate=0.95;u.pitch=1;
+    u.onerror=()=>{if(fromClick)setStatus("Audio was blocked. Tap Read aloud again.",true);};
+    speechSynthesis.speak(u);
+  }catch(_){if(fromClick)setStatus("Audio was blocked. Tap Read aloud again.",true);}
+}
+if("speechSynthesis" in window){speechSynthesis.onvoiceschanged=()=>{voicesReady=true;};}
+
+// Speech input
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false;
+function startListening(){
+  if(!SR){setStatus("Speech input is not available here. Open the page directly in Safari or Chrome, or use the Siri shortcut.",true);return;}
+  if(listening){try{rec.stop();}catch(_){}return;}
+  try{
+    rec=new SR();rec.lang="en-IN";rec.interimResults=false;rec.maxAlternatives=3;rec.continuous=false;
+    rec.onstart=()=>{listening=true;micBtn.classList.add("listening");setStatus("Listening… say the word");};
+    rec.onend=()=>{listening=false;micBtn.classList.remove("listening");if(statusEl.textContent.startsWith("Listening"))setStatus("");};
+    rec.onerror=ev=>{listening=false;micBtn.classList.remove("listening");
+      const why=ev.error==="not-allowed"||ev.error==="service-not-allowed"?"Microphone access was refused here. Open the page directly in Safari, or use the Siri shortcut.":ev.error==="no-speech"?"Did not catch that. Tap the microphone and try again.":"Speech input failed ("+ev.error+").";
+      setStatus(why,true);};
+    rec.onresult=ev=>{
+      const alts=[...ev.results[0]].map(r=>r.transcript);
+      let chosen=alts[0];
+      for(const a of alts){const m=match(a);if(m.hits.length&&m.hits[0].s<=1){chosen=a;break;}}
+      input.value=chosen;lookup(chosen,{speak:true});
+    };
+    rec.start();
+  }catch(err){setStatus("Speech input could not start here. Use the Siri shortcut instead.",true);}
+}
+
+// Browse
+function buildGroups(){
+  groupsEl.innerHTML=GROUPS.map(([g,label])=>{
+    const items=LEXICON.filter(e=>e.g===g).sort((a,b)=>a.iast.localeCompare(b.iast));
+    if(!items.length)return "";
+    return `<div class="group"><h3>${label}</h3><div class="chips">${items.map(e=>`<button type="button" class="chipbtn" data-k="${e.k}">${esc(e.iast)}</button>`).join("")}</div></div>`;
+  }).join("");
+}
+
+// Events
+form.addEventListener("submit",ev=>{ev.preventDefault();const v=input.value.trim();if(v)lookup(v,{speak:true});});
+micBtn.addEventListener("click",startListening);
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-k]");if(b){show(b.dataset.k,{speak:true});}});
+window.addEventListener("hashchange",()=>{const h=decodeURIComponent(location.hash.slice(1));if(h&&h!==currentKey){input.value=h;lookup(h,{speak:true});}});
+try{autoSpeakEl.checked=localStorage.getItem("gita.autoSpeak")!=="0";}catch(_){}
+autoSpeakEl.addEventListener("change",()=>{try{localStorage.setItem("gita.autoSpeak",autoSpeakEl.checked?"1":"0");}catch(_){}
+  if(autoSpeakEl.checked){const e=byKey.get(currentKey);if(e)speak(e,true);}else if("speechSynthesis" in window){try{speechSynthesis.cancel();}catch(_){}}});
+if(!SR){micBtn.title="Speech input needs the page opened directly in Safari or Chrome";}
+
+buildGroups();
+const params=new URLSearchParams(location.search);
+const initial=decodeURIComponent(location.hash.slice(1))||params.get("q")||params.get("define")||"";
+if(initial){input.value=initial;lookup(initial,{speak:true,scroll:false});}
+else{show("dharma",{scroll:false,speak:false});input.value="";document.title="Gita Lexicon";}
+// The hosting frame may set the hash a moment after load (Siri handoff); check again.
+let lastHashTried=initial;function recheckHash(){const h=decodeURIComponent(location.hash.slice(1)).trim();if(h&&h!==currentKey&&h!==lastHashTried){lastHashTried=h;input.value=h;lookup(h,{speak:true,scroll:false});}}
+window.addEventListener("pageshow",recheckHash);setTimeout(recheckHash,600);setTimeout(recheckHash,2000);
+})();
