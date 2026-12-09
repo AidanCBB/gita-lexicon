@@ -12,6 +12,8 @@ Sign afterwards with: shortcuts sign --mode anyone --input X.unsigned.shortcut -
 import plistlib, uuid, sys
 args = sys.argv[1:]
 test = None
+open_test = "--open-test" in args
+if open_test: args.remove("--open-test")
 dictate = "--dictate" in args
 if dictate: args.remove("--dictate")
 if "--test" in args:
@@ -26,7 +28,9 @@ def replace(find, repl):
     return action("is.workflow.actions.text.replace", WFReplaceTextFind=find, WFReplaceTextReplace=repl,
                   WFReplaceTextRegularExpression=True, WFReplaceTextCaseSensitive=False)
 
-if test is not None:
+if open_test:
+    first = action("is.workflow.actions.gettext", WFTextActionText="Brahman, Yoga.")
+elif test is not None:
     first = action("is.workflow.actions.gettext", WFTextActionText=test)
 elif dictate:
     first = action("is.workflow.actions.dictatetext", WFDictateTextStopListening="After Pause", WFSpeechLanguage="en-US")
@@ -40,21 +44,24 @@ actions = [
     replace("^(.*)$", PAGE + "?q=$1"),  # wrap the word into the page address
 ]
 if test is None:
+    actions.append(action("is.workflow.actions.url"))
     actions.append(action("is.workflow.actions.openurl"))
 else:
     actions.append(action("is.workflow.actions.setclipboard"))
     actions.append(action("is.workflow.actions.output", WFNoOutputSurfaceBehavior="Do Nothing"))
 # Wire each action's input explicitly to the previous action's output.
 INPUT_PARAM = {"is.workflow.actions.text.replace": "WFInput", "is.workflow.actions.text.changecase": "text",
+               "is.workflow.actions.url": "WFURLActionURL",
                "is.workflow.actions.openurl": "WFInput", "is.workflow.actions.setclipboard": "WFInput",
                "is.workflow.actions.output": "WFOutput"}
 OUT_NAME = {"is.workflow.actions.gettext": "Text", "is.workflow.actions.dictatetext": "Dictated Text",
             "is.workflow.actions.ask": "Provided Input", "is.workflow.actions.text.replace": "Updated Text",
-            "is.workflow.actions.text.changecase": "Updated Text", "is.workflow.actions.setclipboard": "Clipboard"}
+            "is.workflow.actions.text.changecase": "Updated Text", "is.workflow.actions.setclipboard": "Clipboard",
+            "is.workflow.actions.url": "URL"}
 chain = [a for a in actions if a["WFWorkflowActionIdentifier"] != "is.workflow.actions.output"]
 # Replace Text's input is a text field, so its variable must be a text string holding the
 # attachment; the other inputs are plain variable slots.
-TEXT_FIELD = {"is.workflow.actions.text.replace"}
+TEXT_FIELD = {"is.workflow.actions.text.replace", "is.workflow.actions.url"}
 for prev, cur in zip(chain, chain[1:]):
     pid, cid = prev["WFWorkflowActionIdentifier"], cur["WFWorkflowActionIdentifier"]
     ref = {"OutputName": OUT_NAME[pid], "OutputUUID": prev["WFWorkflowActionParameters"]["UUID"], "Type": "ActionOutput"}
