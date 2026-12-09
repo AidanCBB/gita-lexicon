@@ -12,6 +12,8 @@ Sign afterwards with: shortcuts sign --mode anyone --input X.unsigned.shortcut -
 import plistlib, uuid, sys
 args = sys.argv[1:]
 test = None
+dictate = "--dictate" in args
+if dictate: args.remove("--dictate")
 if "--test" in args:
     i = args.index("--test"); test = args[i + 1]; del args[i:i + 2]
 PAGE = args[0] if args else "https://aidancbb.github.io/gita-lexicon/"
@@ -24,8 +26,12 @@ def replace(find, repl):
     return action("is.workflow.actions.text.replace", WFReplaceTextFind=find, WFReplaceTextReplace=repl,
                   WFReplaceTextRegularExpression=True, WFReplaceTextCaseSensitive=False)
 
-first = (action("is.workflow.actions.gettext", WFTextActionText=test) if test is not None
-         else action("is.workflow.actions.dictatetext", WFDictateTextStopListening="After Pause", WFSpeechLanguage="en-US"))
+if test is not None:
+    first = action("is.workflow.actions.gettext", WFTextActionText=test)
+elif dictate:
+    first = action("is.workflow.actions.dictatetext", WFDictateTextStopListening="After Pause", WFSpeechLanguage="en-US")
+else:  # Siri reads the prompt aloud and takes the spoken answer itself
+    first = action("is.workflow.actions.ask", WFAskActionPrompt="Which word?", WFInputType="Text", WFAllowsMultilineText=False)
 actions = [
     first,
     replace("[^A-Za-z0-9]+", "-"),      # punctuation and spaces -> hyphen
@@ -35,6 +41,27 @@ actions = [
 ]
 if test is None:
     actions.append(action("is.workflow.actions.openurl"))
+else:
+    actions.append(action("is.workflow.actions.setclipboard"))
+    actions.append(action("is.workflow.actions.output", WFNoOutputSurfaceBehavior="Do Nothing"))
+# Wire each action's input explicitly to the previous action's output.
+INPUT_PARAM = {"is.workflow.actions.text.replace": "WFInput", "is.workflow.actions.text.changecase": "text",
+               "is.workflow.actions.openurl": "WFInput", "is.workflow.actions.setclipboard": "WFInput",
+               "is.workflow.actions.output": "WFOutput"}
+OUT_NAME = {"is.workflow.actions.gettext": "Text", "is.workflow.actions.dictatetext": "Dictated Text",
+            "is.workflow.actions.ask": "Provided Input", "is.workflow.actions.text.replace": "Updated Text",
+            "is.workflow.actions.text.changecase": "Updated Text", "is.workflow.actions.setclipboard": "Clipboard"}
+chain = [a for a in actions if a["WFWorkflowActionIdentifier"] != "is.workflow.actions.output"]
+for prev, cur in zip(chain, chain[1:]):
+    pid, cid = prev["WFWorkflowActionIdentifier"], cur["WFWorkflowActionIdentifier"]
+    cur["WFWorkflowActionParameters"][INPUT_PARAM[cid]] = {
+        "Value": {"OutputName": OUT_NAME[pid], "OutputUUID": prev["WFWorkflowActionParameters"]["UUID"], "Type": "ActionOutput"},
+        "WFSerializationType": "WFTextTokenAttachment"}
+if test is not None:
+    last_text = [a for a in actions if a["WFWorkflowActionIdentifier"] == "is.workflow.actions.text.replace"][-1]
+    actions[-1]["WFWorkflowActionParameters"]["WFOutput"] = {
+        "Value": {"OutputName": "Updated Text", "OutputUUID": last_text["WFWorkflowActionParameters"]["UUID"], "Type": "ActionOutput"},
+        "WFSerializationType": "WFTextTokenAttachment"}
 wf = {
     "WFWorkflowName": NAME,
     "WFWorkflowClientVersion": "2605.0.5",
