@@ -22,7 +22,10 @@ function lev(a,b){
   for(let i=1;i<=m;i++){cur[0]=i;for(let j=1;j<=n;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));}[prev,cur]=[cur,prev];}
   return prev[n];
 }
-const INDEX=LEXICON.map(e=>{const forms=[e.k,e.iast,...e.al].map(f=>({n:norm(f).replace(/[\s-]+/g,""),p:phon(f)}));return {e,forms};});
+// Aliases lose the same filler words the query loses ("son of kunti" -> "sonkunti"), and keep their full form too.
+function formOf(f){return {n:norm(f).replace(/[\s-]+/g,""),p:phon(f)};}
+function stripFiller(f){const w=norm(f).split(" ").filter(x=>x&&!FILLER.has(x));return w.length?w.join(" "):f;}
+const INDEX=LEXICON.map(e=>{const seen=new Set(),forms=[];for(const f of [e.k,e.iast,...e.al]){for(const g of [f,stripFiller(f)]){const o=formOf(g);if(!seen.has(o.n)){seen.add(o.n);forms.push(o);}}}return {e,forms};});
 function scoreEntry(ix,qn,qp){
   let best=99;
   for(const f of ix.forms){
