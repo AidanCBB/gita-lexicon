@@ -53,6 +53,17 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",
 function verseUrl(ref){const [c,v]=ref.split(".");return `https://www.holy-bhagavad-gita.org/chapter/${c}/verse/${v}`;}
 function dictUrls(e){const w=e.k.split("-")[0];return [["Wisdom Library",`https://www.wisdomlib.org/definition/${encodeURIComponent(w)}`],["learnsanskrit.cc",`https://www.learnsanskrit.cc/translate?search=${encodeURIComponent(w)}&dir=se`]];}
 
+// Pathways: named routes of 3-5 one-line steps. Step kinds: v = verse, k = lexicon entry, p = practice.
+function stepHtml([kind,ref,text]){
+  if(kind==="v")return `<li><a class="ref" href="${verseUrl(ref)}" target="_blank" rel="noopener" title="Open verse ${ref}">${ref}</a><span>${esc(text)}</span></li>`;
+  if(kind==="k"){const r=byKey.get(ref);if(r)return `<li><button type="button" class="ref key" data-k="${r.k}">${esc(r.iast)}</button><span>${esc(text)}</span></li>`;}
+  return `<li><span class="ref practice" aria-hidden="true">·</span><span>${esc(text)}</span></li>`;
+}
+function pathsHtml(e){
+  if(e.paths&&e.paths.length)return `<section><h3>Pathways to dive deeper</h3>${e.paths.map(p=>`<div class="path"><h4>${esc(p.t)}</h4><ol class="teach steps">${p.s.map(stepHtml).join("")}</ol></div>`).join("")}</section>`;
+  return `<section><h3>Go deeper: more shlokas</h3><div class="chips">${e.more.map(([r,t])=>`<a class="chip" href="${verseUrl(r)}" target="_blank" rel="noopener"><span class="ref">${r}</span>${esc(t)}</a>`).join("")}</div></section>
+  <section><h3>Related concepts</h3><div class="chips">${e.rel.map(k=>byKey.get(k)).filter(Boolean).map(r=>`<button type="button" class="chipbtn" data-k="${r.k}">${esc(r.iast)}</button>`).join("")}</div></section>`;
+}
 function render(e,alts){
   const altHtml=alts&&alts.length?`<div class="alts"><span>Did you mean</span>${alts.map(a=>`<button type="button" class="chipbtn" data-k="${a.k}">${esc(a.iast)}</button>`).join("")}</div>`:"";
   resultEl.innerHTML=`${altHtml}<article class="entry" id="entry">
@@ -65,8 +76,7 @@ function render(e,alts){
   <section><h3>At its root</h3><p>${esc(e.root)}</p></section>
   <section><h3>What the Gita teaches</h3><ol class="teach">${e.teach.map(([r,t])=>`<li><a class="ref" href="${verseUrl(r)}" target="_blank" rel="noopener" title="Open verse ${r}">${r}</a><span>${esc(t)}</span></li>`).join("")}</ol></section>
   <section><h3>In practice</h3><p>${esc(e.apply)}</p></section>
-  <section><h3>Go deeper: more shlokas</h3><div class="chips">${e.more.map(([r,t])=>`<a class="chip" href="${verseUrl(r)}" target="_blank" rel="noopener"><span class="ref">${r}</span>${esc(t)}</a>`).join("")}</div></section>
-  <section><h3>Related concepts</h3><div class="chips">${e.rel.map(k=>byKey.get(k)).filter(Boolean).map(r=>`<button type="button" class="chipbtn" data-k="${r.k}">${esc(r.iast)}</button>`).join("")}</div></section>
+  ${pathsHtml(e)}
   </article>`;
   document.title=`${e.iast} · Gita Lexicon`;
 }
