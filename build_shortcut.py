@@ -52,11 +52,17 @@ OUT_NAME = {"is.workflow.actions.gettext": "Text", "is.workflow.actions.dictatet
             "is.workflow.actions.ask": "Provided Input", "is.workflow.actions.text.replace": "Updated Text",
             "is.workflow.actions.text.changecase": "Updated Text", "is.workflow.actions.setclipboard": "Clipboard"}
 chain = [a for a in actions if a["WFWorkflowActionIdentifier"] != "is.workflow.actions.output"]
+# Replace Text's input is a text field, so its variable must be a text string holding the
+# attachment; the other inputs are plain variable slots.
+TEXT_FIELD = {"is.workflow.actions.text.replace"}
 for prev, cur in zip(chain, chain[1:]):
     pid, cid = prev["WFWorkflowActionIdentifier"], cur["WFWorkflowActionIdentifier"]
-    cur["WFWorkflowActionParameters"][INPUT_PARAM[cid]] = {
-        "Value": {"OutputName": OUT_NAME[pid], "OutputUUID": prev["WFWorkflowActionParameters"]["UUID"], "Type": "ActionOutput"},
-        "WFSerializationType": "WFTextTokenAttachment"}
+    ref = {"OutputName": OUT_NAME[pid], "OutputUUID": prev["WFWorkflowActionParameters"]["UUID"], "Type": "ActionOutput"}
+    if cid in TEXT_FIELD:
+        cur["WFWorkflowActionParameters"][INPUT_PARAM[cid]] = {
+            "Value": {"string": "\ufffc", "attachmentsByRange": {"{0, 1}": ref}}, "WFSerializationType": "WFTextTokenString"}
+    else:
+        cur["WFWorkflowActionParameters"][INPUT_PARAM[cid]] = {"Value": ref, "WFSerializationType": "WFTextTokenAttachment"}
 if test is not None:
     last_text = [a for a in actions if a["WFWorkflowActionIdentifier"] == "is.workflow.actions.text.replace"][-1]
     actions[-1]["WFWorkflowActionParameters"]["WFOutput"] = {
