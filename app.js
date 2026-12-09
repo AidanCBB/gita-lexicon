@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 const $=s=>document.querySelector(s);
-const resultEl=$("#result"),statusEl=$("#status"),input=$("#q"),micBtn=$("#micBtn"),form=$("#searchForm"),groupsEl=$("#groups"),autoSpeakEl=$("#autoSpeak");
+const resultEl=$("#result"),statusEl=$("#status"),input=$("#q"),micBtn=$("#micBtn"),form=$("#searchForm"),groupsEl=$("#groups");
 const GROUPS=[["reality","Reality"],["self","The self"],["krishna","Krishna, Arjuna and the text"],["nature","Nature and the gunas"],["path","Paths and practice"],["mind","Mind and senses"],["virtue","Virtues"],["obstacle","Obstacles"],["goal","The goal"]];
 const FILLER=new Set(["gita","geeta","define","definition","meaning","meanings","mean","means","of","the","what","whats","is","in","a","an","please","word","tell","me","about","explain","look","up","search","for","to","and","hey","siri","bhagavad","bhagavat","show","open","find"]);
 const CMD=new Set([...FILLER].filter(w=>!["gita","geeta","bhagavad","bhagavat"].includes(w)));
@@ -60,7 +60,6 @@ function render(e,alts){
   <h2>${esc(e.iast)}</h2>
   <p class="en">${esc(e.en)}</p>
   <div class="tools">
-    <button type="button" class="chipbtn primary" id="speakBtn">Read aloud</button>
     ${dictUrls(e).map(([n,u])=>`<a class="chip" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("")}
   </div>
   <section><h3>At its root</h3><p>${esc(e.root)}</p></section>
@@ -69,7 +68,6 @@ function render(e,alts){
   <section><h3>Go deeper: more shlokas</h3><div class="chips">${e.more.map(([r,t])=>`<a class="chip" href="${verseUrl(r)}" target="_blank" rel="noopener"><span class="ref">${r}</span>${esc(t)}</a>`).join("")}</div></section>
   <section><h3>Related concepts</h3><div class="chips">${e.rel.map(k=>byKey.get(k)).filter(Boolean).map(r=>`<button type="button" class="chipbtn" data-k="${r.k}">${esc(r.iast)}</button>`).join("")}</div></section>
   </article>`;
-  $("#speakBtn").addEventListener("click",()=>speak(e,true));
   document.title=`${e.iast} · Gita Lexicon`;
 }
 function renderUnknown(raw,hits){
@@ -90,7 +88,6 @@ function show(key,opts){
   setStatus("");
   if(location.hash.slice(1)!==key){try{history.replaceState(null,"","#"+key);}catch(_){}}
   if(opts&&opts.scroll!==false){resultEl.scrollIntoView({block:"start",behavior:"smooth"});}
-  if(!(opts&&opts.speak===false)&&autoSpeakEl.checked)speak(e,false);
 }
 function lookup(raw,opts){
   opts=opts||{};
@@ -100,25 +97,9 @@ function lookup(raw,opts){
   if(best.s>3){renderUnknown(raw,hits);setStatus("");return;}
   const alts=hits.slice(1).filter(h=>h.s<=best.s+1&&h.e.k!==best.e.k).slice(0,4).map(h=>h.e);
   input.value=best.e.iast;
-  show(best.e.k,{alts,speak:opts.speak,scroll:opts.scroll});
+  show(best.e.k,{alts,scroll:opts.scroll});
 }
 function setStatus(msg,err){statusEl.textContent=msg||"";statusEl.classList.toggle("err",!!err);}
-
-// Speech output
-let voicesReady=false;
-function pickVoice(){const vs=window.speechSynthesis?speechSynthesis.getVoices():[];return vs.find(v=>/en-IN/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null;}
-function speak(e,fromClick){
-  if(!("speechSynthesis" in window)){if(fromClick)setStatus("This browser cannot read aloud.",true);return;}
-  try{
-    speechSynthesis.cancel();
-    const text=`${e.iast}. ${e.en} ${e.root}`;
-    const u=new SpeechSynthesisUtterance(text);
-    const v=pickVoice();if(v)u.voice=v;u.rate=0.95;u.pitch=1;
-    u.onerror=()=>{if(fromClick)setStatus("Audio was blocked. Tap Read aloud again.",true);};
-    speechSynthesis.speak(u);
-  }catch(_){if(fromClick)setStatus("Audio was blocked. Tap Read aloud again.",true);}
-}
-if("speechSynthesis" in window){speechSynthesis.onvoiceschanged=()=>{voicesReady=true;};}
 
 // Speech input
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -137,7 +118,7 @@ function startListening(){
       const alts=[...ev.results[0]].map(r=>r.transcript);
       let chosen=alts[0];
       for(const a of alts){const m=match(a);if(m.hits.length&&m.hits[0].s<=1){chosen=a;break;}}
-      input.value=chosen;lookup(chosen,{speak:true});
+      input.value=chosen;lookup(chosen,{});
     };
     rec.start();
   }catch(err){setStatus("Speech input could not start here. Use the Siri shortcut instead.",true);}
@@ -153,22 +134,19 @@ function buildGroups(){
 }
 
 // Events
-form.addEventListener("submit",ev=>{ev.preventDefault();const v=input.value.trim();if(v)lookup(v,{speak:true});});
+form.addEventListener("submit",ev=>{ev.preventDefault();const v=input.value.trim();if(v)lookup(v,{});});
 micBtn.addEventListener("click",startListening);
-document.addEventListener("click",ev=>{const b=ev.target.closest("[data-k]");if(b){show(b.dataset.k,{speak:true});}});
-window.addEventListener("hashchange",()=>{const h=decodeURIComponent(location.hash.slice(1));if(h&&h!==currentKey){input.value=h;lookup(h,{speak:true});}});
-try{autoSpeakEl.checked=localStorage.getItem("gita.autoSpeak")!=="0";}catch(_){}
-autoSpeakEl.addEventListener("change",()=>{try{localStorage.setItem("gita.autoSpeak",autoSpeakEl.checked?"1":"0");}catch(_){}
-  if(autoSpeakEl.checked){const e=byKey.get(currentKey);if(e)speak(e,true);}else if("speechSynthesis" in window){try{speechSynthesis.cancel();}catch(_){}}});
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-k]");if(b){show(b.dataset.k,{});}});
+window.addEventListener("hashchange",()=>{const h=decodeURIComponent(location.hash.slice(1));if(h&&h!==currentKey){input.value=h;lookup(h,{});}});
 if(!SR){micBtn.title="Speech input needs the page opened directly in Safari or Chrome";}
 
 buildGroups();
 const params=new URLSearchParams(location.search);
 const initial=decodeURIComponent(location.hash.slice(1))||params.get("q")||params.get("define")||"";
-if(initial){input.value=initial;lookup(initial,{speak:true,scroll:false});}
-else{show("dharma",{scroll:false,speak:false});input.value="";document.title="Gita Lexicon";}
+if(initial){input.value=initial;lookup(initial,{scroll:false});}
+else{show("dharma",{scroll:false});input.value="";document.title="Gita Lexicon";}
 // The hosting frame may set the hash a moment after load (Siri handoff); check again.
 (function(){const d=$("#diag");if(!d)return;const how=navigator.standalone?"home-screen app":"browser tab";d.textContent=`This page opened as a ${how}. Address received: ${location.href}. Word read from it: ${initial?JSON.stringify(initial):"none"}.`;})();
-let lastHashTried=initial;function recheckHash(){const h=decodeURIComponent(location.hash.slice(1)).trim();if(h&&h!==currentKey&&h!==lastHashTried){lastHashTried=h;input.value=h;lookup(h,{speak:true,scroll:false});}}
+let lastHashTried=initial;function recheckHash(){const h=decodeURIComponent(location.hash.slice(1)).trim();if(h&&h!==currentKey&&h!==lastHashTried){lastHashTried=h;input.value=h;lookup(h,{scroll:false});}}
 window.addEventListener("pageshow",recheckHash);setTimeout(recheckHash,600);setTimeout(recheckHash,2000);
 })();

@@ -68,16 +68,7 @@ form.search input::placeholder{color:var(--muted)}
 .status.err{color:#A23B2A}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
 .bar .status{margin:0;flex:1}
-.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-size:15px;color:var(--muted);white-space:nowrap}
-.switch input{position:absolute;opacity:0;width:1px;height:1px}
-.switch .track{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;transition:background .15s}
-.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
-.switch input:checked+.track{background:var(--accent)}
-.switch input:checked+.track::after{transform:translateX(18px)}
-.switch input:checked~.label,.switch:has(input:checked) .label{color:var(--ink)}
-.switch input:focus-visible+.track{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.switch .track,.switch .track::after{transition:none}}
-:root[data-theme="dark"] .status.err,:root:not([data-theme="light"]) .status.err{color:#E68A77}
+@media (prefers-reduced-motion:reduce){:root[data-theme="dark"] .status.err,:root:not([data-theme="light"]) .status.err{color:#E68A77}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .status.err{color:#A23B2A}}
 
 .entry{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 20px 8px;margin:0 0 20px}
@@ -136,7 +127,6 @@ footer.note{color:var(--muted);font-size:14px;margin:28px 0 0;line-height:1.5}
 </form>
 <div class="bar">
   <p class="status" id="status" aria-live="polite"></p>
-  <label class="switch" for="autoSpeak"><span class="label">Read aloud</span><input type="checkbox" id="autoSpeak" role="switch" checked><span class="track" aria-hidden="true"></span></label>
 </div>
 
 <main id="result"></main>
@@ -148,7 +138,6 @@ footer.note{color:var(--muted);font-size:14px;margin:28px 0 0;line-height:1.5}
 
 <details class="setup" id="setup">
   <summary>Hands-free with Siri, and a home-screen icon</summary>
-  <p style="margin:8px 0 12px;color:var(--muted)">The <strong>Read aloud</strong> switch under the search box decides whether every definition is spoken when it opens, whether you typed it, tapped it, or came in through Siri.</p>
   <h3 style="margin:8px 0 4px">Put it on your home screen</h3>
   <ol>
     <li>Open this page in Safari on your iPhone.</li>
@@ -164,7 +153,7 @@ footer.note{color:var(--muted);font-size:14px;margin:28px 0 0;line-height:1.5}
     <li>Do not drag its steps around: they must stay in the order Ask for Input, URL Encode, URL, Open URLs. If one moves, delete the shortcut and install it again from the link.</li>
     <li>Run it once by tapping it in the Shortcuts app, and allow it to open Safari when asked. Siri only offers a shortcut by voice after it has run once.</li>
   </ol>
-  <p style="margin:0 0 16px;color:var(--muted)">Now say <strong>"Hey Siri, Ask the Gita"</strong>. Siri asks "Which word?"; answer with the word. If Siri answers with a web search instead, say <strong>"Hey Siri, run Ask the Gita"</strong>; the word "run" forces it to look for a shortcut. Siri also needs a minute, and one manual run from the Shortcuts app, after a shortcut is added or renamed before it answers to the new name. If Siri keeps searching the web for an old name such as "Ask the Gita v9", it has memorised a deleted shortcut: either clear that memory in Settings → Siri → Siri &amp; Dictation History → Delete, then restart the phone, or install the same shortcut under a name Siri has never heard: <a class="chip" href="Gita-Lexicon.shortcut" download="Gita Lexicon.shortcut">Gita Lexicon ↓</a> and say <strong>"Hey Siri, Gita Lexicon"</strong>. The page opens on the definition and reads it aloud. If iOS blocks the audio on first open, tap <em>Read aloud</em> once; it will work from then on. Siri cannot take the word in the same breath without a native app, so it is two short steps.</p>
+  <p style="margin:0 0 16px;color:var(--muted)">Now say <strong>"Hey Siri, Ask the Gita"</strong>. Siri asks "Which word?"; answer with the word. If Siri answers with a web search instead, say <strong>"Hey Siri, run Ask the Gita"</strong>; the word "run" forces it to look for a shortcut. Siri also needs a minute, and one manual run from the Shortcuts app, after a shortcut is added or renamed before it answers to the new name. If Siri keeps searching the web for an old name such as "Ask the Gita v9", it has memorised a deleted shortcut: either clear that memory in Settings → Siri → Siri &amp; Dictation History → Delete, then restart the phone, or install the same shortcut under a name Siri has never heard: <a class="chip" href="Gita-Lexicon.shortcut" download="Gita Lexicon.shortcut">Gita Lexicon ↓</a> and say <strong>"Hey Siri, Gita Lexicon"</strong>. The page opens on the definition. Siri cannot take the word in the same breath without a native app, so it is two short steps.</p>
   <details style="margin:0 0 16px">
     <summary style="color:var(--muted)">Build the shortcut by hand instead</summary>
     <ol>
