@@ -157,23 +157,22 @@ footer.note{color:var(--muted);font-size:14px;margin:28px 0 0;line-height:1.5}
   </ol>
   <h3 style="margin:8px 0 4px">Say "Hey Siri, Ask the Gita"</h3>
   <p style="margin:0 0 8px;color:var(--muted)">Siri listens on the phone's low-power chip, so nothing here drains the battery. Install the ready-made shortcut with one tap:</p>
-  <p style="margin:0 0 8px"><a class="chip" href="Ask-the-Gita.shortcut" download="Ask the Gita.shortcut">Get the Ask the Gita v7 shortcut ↓</a></p>
+  <p style="margin:0 0 8px"><a class="chip" href="Ask-the-Gita.shortcut" download="Ask the Gita.shortcut">Get the Ask the Gita v8 shortcut ↓</a></p>
   <ol>
     <li>Tap the link above. Safari downloads the file; open it from the Downloads arrow at the top of Safari, or from the Files app.</li>
     <li>Tap <strong>Add Shortcut</strong>.</li>
     <li>Run it once by tapping it in the Shortcuts app, and allow it to open Safari when asked. Siri only offers a shortcut by voice after it has run once.</li>
   </ol>
-  <p style="margin:0 0 16px;color:var(--muted)">Now say <strong>"Hey Siri, Ask the Gita v7"</strong>. Siri asks "Which word?"; answer with the word. If Siri answers with a web search instead, say <strong>"Hey Siri, run Ask the Gita v7"</strong>; the word "run" forces it to look for a shortcut. The page opens on the definition and reads it aloud. If iOS blocks the audio on first open, tap <em>Read aloud</em> once; it will work from then on. Siri cannot take the word in the same breath without a native app, so it is two short steps.</p>
+  <p style="margin:0 0 16px;color:var(--muted)">Now say <strong>"Hey Siri, Ask the Gita v8"</strong>. Siri asks "Which word?"; answer with the word. If Siri answers with a web search instead, say <strong>"Hey Siri, run Ask the Gita v8"</strong>; the word "run" forces it to look for a shortcut. The page opens on the definition and reads it aloud. If iOS blocks the audio on first open, tap <em>Read aloud</em> once; it will work from then on. Siri cannot take the word in the same breath without a native app, so it is two short steps.</p>
   <details style="margin:0 0 16px">
     <summary style="color:var(--muted)">Build the shortcut by hand instead</summary>
     <ol>
       <li>Copy this page's address from the address bar.</li>
       <li>Open the <strong>Shortcuts</strong> app and tap <strong>+</strong> to make a new shortcut.</li>
       <li>Add <strong>Ask for Input</strong> with the prompt <em>Which word?</em>. When started by voice, Siri speaks the prompt and listens for the answer.</li>
-      <li>Add <strong>Replace Text</strong> with <em>Regular Expression</em> on: find <code>[^A-Za-z0-9]+</code>, replace with <code>-</code>. Its input is <em>Provided Input</em>.</li>
-      <li>Add <strong>Change Case</strong> to <em>lowercase</em>.</li>
-      <li>Add another <strong>Replace Text</strong> with <em>Regular Expression</em> on: find <code>^(.*)$</code>, replace with this page's address followed by <code>?q=$1</code>.</li>
-      <li>Add <strong>Open URLs</strong> with that <em>Updated Text</em> as its input.</li>
+      <li>Add <strong>URL Encode</strong> with <em>Provided Input</em> as its text.</li>
+      <li>Add <strong>URL</strong> and type this page's address followed by <code>?q=</code>, then insert the <em>URL Encoded Text</em> variable right after it.</li>
+      <li>Add <strong>Open URLs</strong> with that <em>URL</em> as its input. The page itself tidies the spoken word and finds the closest entry.</li>
       <li>Name it <strong>Ask the Gita</strong>. Avoid names with "define" or "search": Siri treats those as requests for its own dictionary or the web.</li>
     </ol>
   </details>
@@ -181,6 +180,7 @@ footer.note{color:var(--muted);font-size:14px;margin:28px 0 0;line-height:1.5}
   <p style="margin:0 0 16px;color:var(--muted)">The microphone button uses the browser's own speech recognition, so it needs Safari or Chrome and a one-time permission to use the microphone.</p>
   <h3 style="margin:8px 0 4px">Troubleshooting</h3>
   <p id="diag" style="margin:0 0 16px;color:var(--muted);word-break:break-all"></p>
+  <p style="margin:0 0 8px;color:var(--muted)">If Siri runs the shortcut but complains about the URL or opens the wrong entry, check whether your spoken word reaches the shortcut at all: install <a class="chip" href="Gita-Siri-Check.shortcut" download="Gita Siri Check.shortcut">Gita Siri Check ↓</a>, then say <strong>"Hey Siri, Gita Siri Check"</strong>. Siri asks "Which word?" and should answer <em>"You said: …"</em> with your word. If it says nothing after "You said", the word is lost inside Siri, not in this page.</p>
 </details>
 
 <footer class="note">
