@@ -2,7 +2,8 @@
 "use strict";
 const $=s=>document.querySelector(s);
 const resultEl=$("#result"),statusEl=$("#status"),input=$("#q"),micBtn=$("#micBtn"),form=$("#searchForm"),groupsEl=$("#groups");
-const GROUPS=[["reality","Reality"],["self","The self"],["krishna","Krishna, Arjuna and the text"],["nature","Nature and the gunas"],["path","Paths and practice"],["mind","Mind and senses"],["virtue","Virtues"],["obstacle","Obstacles"],["goal","The goal"]];
+const GROUPS=[["reality","Reality"],["self","The self"],["krishna","Krishna, Arjuna and the text"],["nature","Nature and the gunas"],["path","Paths and practice"],["mind","Mind and senses"],["virtue","Virtues"],["obstacle","Obstacles"],["goal","The goal"],["epithet","Names of Krishna and Arjuna"],["people","People of the story"],["beings","Gods, sages and beings"],["places","Places, texts and things"]];
+const NAME_GROUPS=new Set(["epithet","people","beings","places"]);
 const FILLER=new Set(["gita","geeta","define","definition","meaning","meanings","mean","means","of","the","what","whats","is","in","a","an","please","word","tell","me","about","explain","look","up","search","for","to","and","hey","siri","bhagavad","bhagavat","show","open","find"]);
 const CMD=new Set([...FILLER].filter(w=>!["gita","geeta","bhagavad","bhagavat"].includes(w)));
 const byKey=new Map(LEXICON.map(e=>[e.k,e]));
@@ -61,8 +62,9 @@ function stepHtml([kind,ref,text]){
 }
 function pathsHtml(e){
   if(e.paths&&e.paths.length)return `<section><h3>Pathways to dive deeper</h3>${e.paths.map(p=>`<div class="path"><h4>${esc(p.t)}</h4><ol class="teach steps">${p.s.map(stepHtml).join("")}</ol></div>`).join("")}</section>`;
-  return `<section><h3>Go deeper: more shlokas</h3><div class="chips">${e.more.map(([r,t])=>`<a class="chip" href="${verseUrl(r)}" target="_blank" rel="noopener"><span class="ref">${r}</span>${esc(t)}</a>`).join("")}</div></section>
-  <section><h3>Related concepts</h3><div class="chips">${e.rel.map(k=>byKey.get(k)).filter(Boolean).map(r=>`<button type="button" class="chipbtn" data-k="${r.k}">${esc(r.iast)}</button>`).join("")}</div></section>`;
+  if(!(e.more&&e.more.length)&&!(e.rel&&e.rel.length))return "";
+  return `<section><h3>Go deeper: more shlokas</h3><div class="chips">${(e.more||[]).map(([r,t])=>`<a class="chip" href="${verseUrl(r)}" target="_blank" rel="noopener"><span class="ref">${r}</span>${esc(t)}</a>`).join("")}</div></section>
+  <section><h3>Related concepts</h3><div class="chips">${(e.rel||[]).map(k=>byKey.get(k)).filter(Boolean).map(r=>`<button type="button" class="chipbtn" data-k="${r.k}">${esc(r.iast)}</button>`).join("")}</div></section>`;
 }
 function render(e,alts){
   const altHtml=alts&&alts.length?`<div class="alts"><span>Did you mean</span>${alts.map(a=>`<button type="button" class="chipbtn" data-k="${a.k}">${esc(a.iast)}</button>`).join("")}</div>`:"";
@@ -74,8 +76,8 @@ function render(e,alts){
     ${dictUrls(e).map(([n,u])=>`<a class="chip" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("")}
   </div>
   <section><h3>At its root</h3><p>${esc(e.root)}</p></section>
-  <section><h3>What the Gita teaches</h3><ol class="teach">${e.teach.map(([r,t])=>`<li><a class="ref" href="${verseUrl(r)}" target="_blank" rel="noopener" title="Open verse ${r}">${r}</a><span>${esc(t)}</span></li>`).join("")}</ol></section>
-  <section><h3>In practice</h3><p>${esc(e.apply)}</p></section>
+  <section><h3>${NAME_GROUPS.has(e.g)?"Where it appears":"What the Gita teaches"}</h3><ol class="teach">${(e.teach||[]).map(([r,t])=>`<li><a class="ref" href="${verseUrl(r)}" target="_blank" rel="noopener" title="Open verse ${r}">${r}</a><span>${esc(t)}</span></li>`).join("")}</ol></section>
+  ${e.apply?`<section><h3>In practice</h3><p>${esc(e.apply)}</p></section>`:""}
   ${pathsHtml(e)}
   </article>`;
   document.title=`${e.iast} · Gita Lexicon`;
