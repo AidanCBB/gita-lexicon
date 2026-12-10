@@ -118,23 +118,41 @@ function setStatus(msg,err){statusEl.textContent=msg||"";statusEl.classList.togg
 
 // Speech input
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-// iOS 27 Safari goes deaf after the first dictation on a page (WebKit bug 321436). Cutting a session
-// with stop() or abort() makes it worse. What testers found reliable: speak a short cue with the
-// browser's voice, start listening about half a second after it ends, continuous=false, and let the
-// session end on its own. Each tap below follows that recipe, but the microphone must not stay open, so
-// the session is closed with a gentle stop() once a word is heard, after silence, on a tap, or at the time limit.
+// On iPhone and iPad the Web Speech API cannot currently both hear repeatedly and release the microphone
+// (WebKit bug 321436, iOS 27: a session cut with stop() or abort() leaves the next one deaf, and a session
+// left alone keeps recording). So on Apple touch devices the microphone button hands over to the system
+// keyboard's dictation key, which uses Apple's own recogniser and stops itself. Other browsers use the
+// Web Speech API with a bounded session.
+const APPLE_TOUCH=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const USE_DICTATION=APPLE_TOUCH;
 let session=null,micLog=[];
 function logMic(ev){micLog.push(ev);if(micLog.length>12)micLog.shift();const d=$("#diag");if(d&&d.dataset.base!==undefined)d.textContent=d.dataset.base+" Microphone events: "+micLog.join(" > ")+".";}
 function setMic(on){micBtn.classList.toggle("listening",on);micBtn.setAttribute("aria-pressed",on?"true":"false");}
+
+// Apple devices: open the keyboard on the search field and look the word up once dictation pauses.
+let dictTimer=null;
+function startDictation(){
+  input.value="";input.focus();logMic("keyboard");
+  setStatus("Tap the microphone key on the keyboard, say the word, and the entry opens by itself.");
+}
+input.addEventListener("input",()=>{
+  if(!USE_DICTATION)return;
+  clearTimeout(dictTimer);
+  const v=input.value.trim();if(v.length<3)return;
+  dictTimer=setTimeout(()=>{const m=match(v);if(m.hits.length&&m.hits[0].s<=1){logMic("dictated");input.blur();lookup(v,{});}},1100);
+});
+input.addEventListener("blur",()=>{if(USE_DICTATION&&statusEl.textContent.startsWith("Tap the microphone key"))setStatus("");});
+
+// Other browsers: Web Speech API, one bounded session per tap.
 function closeSession(s,reason){
   if(s.closed)return;s.closed=true;if(session===s)session=null;
-  clearTimeout(s.hard);clearTimeout(s.cueTimer);clearTimeout(s.quiet);setMic(false);logMic(reason);
-  if(s.rec&&reason!=="end"){try{s.rec.stop();logMic("stop()");}catch(_){}}
+  clearTimeout(s.hard);clearTimeout(s.quiet);setMic(false);logMic(reason);
+  if(s.rec&&reason!=="end"){try{s.rec.stop();}catch(_){}}
   if(s.alts.length&&!s.lookedUp){s.lookedUp=true;pick(s);}
   else if(s.lookedUp){}
   else if(reason==="no-speech"||reason==="end"||reason==="timeout"||reason==="quiet")setStatus("Did not catch that. Tap the microphone and try again.",true);
   else if(reason==="tap"){if(statusEl.textContent.startsWith("Listening")||statusEl.textContent.startsWith("Heard"))setStatus("");}
-  else if(reason==="not-allowed"||reason==="service-not-allowed")setStatus("Microphone access was refused here. Open the page directly in Safari, or use the Siri shortcut.",true);
+  else if(reason==="not-allowed"||reason==="service-not-allowed")setStatus("Microphone access was refused here. Allow it in the browser, or use the Siri shortcut.",true);
   else setStatus("Speech input failed ("+reason+").",true);
 }
 function pick(s){
@@ -142,44 +160,29 @@ function pick(s){
   for(const a of s.alts){const m=match(a);if(m.hits.length&&m.hits[0].s<=1){chosen=a;break;}}
   input.value=chosen;lookup(chosen,{});
 }
-function listen(s){
-  if(s.closed)return;
+function startListening(){
+  if(USE_DICTATION){startDictation();return;}
+  if(!SR){setStatus("Speech input is not available in this browser. Type the word, or use the Siri shortcut.",true);return;}
+  if(session){closeSession(session,"tap");return;}
+  const s={alts:[],closed:false,lookedUp:false,hard:null,quiet:null,rec:null};session=s;
   let rec;
   try{rec=new SR();}catch(err){closeSession(s,"no recogniser");return;}
   s.rec=rec;rec.lang="en-IN";rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
   rec.onstart=()=>{if(s.closed)return;logMic("start");setMic(true);setStatus("Listening… say the word");};
-  rec.onaudiostart=()=>logMic("audio");
-  rec.onspeechstart=()=>logMic("speech");
   rec.onresult=ev=>{
     if(s.closed)return;
     const res=ev.results[ev.results.length-1];
     const got=[...res].map(r=>r.transcript.trim()).filter(Boolean);
     if(got.length){s.alts=got;setStatus("Heard: "+got[0]);}
     clearTimeout(s.quiet);
-    if(res.isFinal&&s.alts.length&&!s.lookedUp){logMic("final");s.lookedUp=true;pick(s);s.quiet=setTimeout(()=>closeSession(s,"done"),800);}
-    else s.quiet=setTimeout(()=>closeSession(s,"quiet"),2000);
+    if(res.isFinal)closeSession(s,"final");else s.quiet=setTimeout(()=>closeSession(s,"quiet"),1500);
   };
   rec.onerror=ev=>closeSession(s,ev.error||"error");
   rec.onend=()=>closeSession(s,"end");
   s.hard=setTimeout(()=>closeSession(s,"timeout"),8000);
   try{rec.start();logMic("start()");}catch(err){closeSession(s,"start refused");}
 }
-function startListening(){
-  if(!SR){setStatus("Speech input is not available here. Open the page directly in Safari or Chrome, or use the Siri shortcut.",true);return;}
-  if(session){closeSession(session,"tap");return;}
-  const s={alts:[],closed:false,lookedUp:false,hard:null,cueTimer:null,quiet:null,rec:null};session=s;
-  setMic(true);setStatus("One moment…");
-  const synth=window.speechSynthesis;
-  if(!synth||typeof SpeechSynthesisUtterance==="undefined"){listen(s);return;}
-  try{
-    synth.cancel();
-    const u=new SpeechSynthesisUtterance("Which word?");u.rate=0.9;u.volume=0.8;
-    let started=false;const go=()=>{if(started||s.closed)return;started=true;clearTimeout(s.cueTimer);setTimeout(()=>listen(s),450);};
-    u.onend=go;u.onerror=go;
-    s.cueTimer=setTimeout(go,2500); // if the voice never reports back, listen anyway
-    synth.speak(u);logMic("cue");
-  }catch(err){listen(s);}
-}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&session)closeSession(session,"hidden");});
 
 // Browse
 function buildGroups(){
@@ -195,7 +198,7 @@ form.addEventListener("submit",ev=>{ev.preventDefault();const v=input.value.trim
 micBtn.addEventListener("click",startListening);
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-k]");if(b){show(b.dataset.k,{});}});
 window.addEventListener("hashchange",()=>{const h=decodeURIComponent(location.hash.slice(1));if(h&&h!==currentKey){input.value=h;lookup(h,{});}});
-if(!SR){micBtn.title="Speech input needs the page opened directly in Safari or Chrome";}
+if(USE_DICTATION){micBtn.title="Open the keyboard and use its dictation key";micBtn.setAttribute("aria-label","Dictate a word");}else if(!SR){micBtn.title="Speech input is not available in this browser";}
 
 buildGroups();
 const params=new URLSearchParams(location.search);
