@@ -2086,16 +2086,18 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 // iOS 27 Safari goes deaf after the first dictation on a page (WebKit bug 321436). Cutting a session
 // with stop() or abort() makes it worse. What testers found reliable: speak a short cue with the
 // browser's voice, start listening about half a second after it ends, continuous=false, and let the
-// session end on its own. Each tap below follows that recipe and never cuts the recogniser.
+// session end on its own. Each tap below follows that recipe, but the microphone must not stay open, so
+// the session is closed with a gentle stop() once a word is heard, after silence, on a tap, or at the time limit.
 let session=null,micLog=[];
 function logMic(ev){micLog.push(ev);if(micLog.length>12)micLog.shift();const d=$("#diag");if(d&&d.dataset.base!==undefined)d.textContent=d.dataset.base+" Microphone events: "+micLog.join(" > ")+".";}
 function setMic(on){micBtn.classList.toggle("listening",on);micBtn.setAttribute("aria-pressed",on?"true":"false");}
 function closeSession(s,reason){
   if(s.closed)return;s.closed=true;if(session===s)session=null;
-  clearTimeout(s.hard);clearTimeout(s.cueTimer);setMic(false);logMic(reason);
+  clearTimeout(s.hard);clearTimeout(s.cueTimer);clearTimeout(s.quiet);setMic(false);logMic(reason);
+  if(s.rec&&reason!=="end"){try{s.rec.stop();logMic("stop()");}catch(_){}}
   if(s.alts.length&&!s.lookedUp){s.lookedUp=true;pick(s);}
   else if(s.lookedUp){}
-  else if(reason==="no-speech"||reason==="end"||reason==="timeout")setStatus("Did not catch that. Tap the microphone and try again.",true);
+  else if(reason==="no-speech"||reason==="end"||reason==="timeout"||reason==="quiet")setStatus("Did not catch that. Tap the microphone and try again.",true);
   else if(reason==="tap"){if(statusEl.textContent.startsWith("Listening")||statusEl.textContent.startsWith("Heard"))setStatus("");}
   else if(reason==="not-allowed"||reason==="service-not-allowed")setStatus("Microphone access was refused here. Open the page directly in Safari, or use the Siri shortcut.",true);
   else setStatus("Speech input failed ("+reason+").",true);
@@ -2109,7 +2111,7 @@ function listen(s){
   if(s.closed)return;
   let rec;
   try{rec=new SR();}catch(err){closeSession(s,"no recogniser");return;}
-  rec.lang="en-IN";rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
+  s.rec=rec;rec.lang="en-IN";rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
   rec.onstart=()=>{if(s.closed)return;logMic("start");setMic(true);setStatus("Listening… say the word");};
   rec.onaudiostart=()=>logMic("audio");
   rec.onspeechstart=()=>logMic("speech");
@@ -2118,17 +2120,19 @@ function listen(s){
     const res=ev.results[ev.results.length-1];
     const got=[...res].map(r=>r.transcript.trim()).filter(Boolean);
     if(got.length){s.alts=got;setStatus("Heard: "+got[0]);}
-    if(res.isFinal&&s.alts.length&&!s.lookedUp){logMic("final");s.lookedUp=true;pick(s);}
+    clearTimeout(s.quiet);
+    if(res.isFinal&&s.alts.length&&!s.lookedUp){logMic("final");s.lookedUp=true;pick(s);s.quiet=setTimeout(()=>closeSession(s,"done"),800);}
+    else s.quiet=setTimeout(()=>closeSession(s,"quiet"),2000);
   };
   rec.onerror=ev=>closeSession(s,ev.error||"error");
   rec.onend=()=>closeSession(s,"end");
-  s.hard=setTimeout(()=>closeSession(s,"timeout"),12000);
+  s.hard=setTimeout(()=>closeSession(s,"timeout"),8000);
   try{rec.start();logMic("start()");}catch(err){closeSession(s,"start refused");}
 }
 function startListening(){
   if(!SR){setStatus("Speech input is not available here. Open the page directly in Safari or Chrome, or use the Siri shortcut.",true);return;}
   if(session){closeSession(session,"tap");return;}
-  const s={alts:[],closed:false,lookedUp:false,hard:null,cueTimer:null};session=s;
+  const s={alts:[],closed:false,lookedUp:false,hard:null,cueTimer:null,quiet:null,rec:null};session=s;
   setMic(true);setStatus("One moment…");
   const synth=window.speechSynthesis;
   if(!synth||typeof SpeechSynthesisUtterance==="undefined"){listen(s);return;}
