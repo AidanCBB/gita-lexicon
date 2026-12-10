@@ -118,55 +118,63 @@ function setStatus(msg,err){statusEl.textContent=msg||"";statusEl.classList.togg
 
 // Speech input
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-// One session per tap. iOS Safari often never fires onend, and a recogniser that is not torn down
-// blocks the next start, so each session acts on its own result, aborts the recogniser itself and
-// resets the UI on a timer rather than trusting the end event.
-let session=null;
+// iOS 27 Safari goes deaf after the first dictation on a page (WebKit bug 321436). Cutting a session
+// with stop() or abort() makes it worse. What testers found reliable: speak a short cue with the
+// browser's voice, start listening about half a second after it ends, continuous=false, and let the
+// session end on its own. Each tap below follows that recipe and never cuts the recogniser.
+let session=null,micLog=[];
+function logMic(ev){micLog.push(ev);if(micLog.length>12)micLog.shift();const d=$("#diag");if(d&&d.dataset.base!==undefined)d.textContent=d.dataset.base+" Microphone events: "+micLog.join(" > ")+".";}
 function setMic(on){micBtn.classList.toggle("listening",on);micBtn.setAttribute("aria-pressed",on?"true":"false");}
-function endSession(reason){
-  const s=session;if(!s||s.closed)return;s.closed=true;session=null;
-  clearTimeout(s.silence);clearTimeout(s.hard);clearTimeout(s.reset);
-  const r=s.rec;s.rec=null;
-  if(r){r.onresult=r.onend=r.onerror=r.onstart=null;try{r.abort();}catch(_){}}
-  setMic(false);
-  if(s.alts.length){
-    let chosen=s.alts[0];
-    for(const a of s.alts){const m=match(a);if(m.hits.length&&m.hits[0].s<=1){chosen=a;break;}}
-    input.value=chosen;lookup(chosen,{});
-  }else if(reason==="no-speech"||reason==="silence"||reason==="timeout"||reason==="tap"){
-    setStatus("Did not catch that. Tap the microphone and try again.",true);
-  }else if(reason==="not-allowed"||reason==="service-not-allowed"){
-    setStatus("Microphone access was refused here. Open the page directly in Safari, or use the Siri shortcut.",true);
-  }else if(reason){setStatus("Speech input failed ("+reason+").",true);}
-  else if(statusEl.textContent.startsWith("Listening"))setStatus("");
+function closeSession(s,reason){
+  if(s.closed)return;s.closed=true;if(session===s)session=null;
+  clearTimeout(s.hard);clearTimeout(s.cueTimer);setMic(false);logMic(reason);
+  if(s.alts.length&&!s.lookedUp){s.lookedUp=true;pick(s);}
+  else if(s.lookedUp){}
+  else if(reason==="no-speech"||reason==="end"||reason==="timeout")setStatus("Did not catch that. Tap the microphone and try again.",true);
+  else if(reason==="tap"){if(statusEl.textContent.startsWith("Listening")||statusEl.textContent.startsWith("Heard"))setStatus("");}
+  else if(reason==="not-allowed"||reason==="service-not-allowed")setStatus("Microphone access was refused here. Open the page directly in Safari, or use the Siri shortcut.",true);
+  else setStatus("Speech input failed ("+reason+").",true);
+}
+function pick(s){
+  let chosen=s.alts[0];
+  for(const a of s.alts){const m=match(a);if(m.hits.length&&m.hits[0].s<=1){chosen=a;break;}}
+  input.value=chosen;lookup(chosen,{});
+}
+function listen(s){
+  if(s.closed)return;
+  let rec;
+  try{rec=new SR();}catch(err){closeSession(s,"no recogniser");return;}
+  rec.lang="en-IN";rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
+  rec.onstart=()=>{if(s.closed)return;logMic("start");setMic(true);setStatus("Listening… say the word");};
+  rec.onaudiostart=()=>logMic("audio");
+  rec.onspeechstart=()=>logMic("speech");
+  rec.onresult=ev=>{
+    if(s.closed)return;
+    const res=ev.results[ev.results.length-1];
+    const got=[...res].map(r=>r.transcript.trim()).filter(Boolean);
+    if(got.length){s.alts=got;setStatus("Heard: "+got[0]);}
+    if(res.isFinal&&s.alts.length&&!s.lookedUp){logMic("final");s.lookedUp=true;pick(s);}
+  };
+  rec.onerror=ev=>closeSession(s,ev.error||"error");
+  rec.onend=()=>closeSession(s,"end");
+  s.hard=setTimeout(()=>closeSession(s,"timeout"),12000);
+  try{rec.start();logMic("start()");}catch(err){closeSession(s,"start refused");}
 }
 function startListening(){
   if(!SR){setStatus("Speech input is not available here. Open the page directly in Safari or Chrome, or use the Siri shortcut.",true);return;}
-  if(session){endSession("tap");return;}
-  const s={rec:null,alts:[],closed:false,silence:null,hard:null,reset:null};
-  session=s;
-  const wire=()=>{
-    const rec=new SR();s.rec=rec;rec.lang="en-IN";rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
-    rec.onstart=()=>{if(s.closed)return;setMic(true);setStatus("Listening… say the word");};
-    rec.onresult=ev=>{
-      if(s.closed)return;
-      const res=ev.results[ev.results.length-1];
-      const got=[...res].map(r=>r.transcript.trim()).filter(Boolean);
-      if(got.length){s.alts=got;setStatus("Heard: "+got[0]);}
-      clearTimeout(s.silence);
-      if(res.isFinal)endSession("final");else s.silence=setTimeout(()=>endSession("silence"),900);
-    };
-    rec.onerror=ev=>{if(!s.closed)endSession(ev.error||"error");};
-    rec.onend=()=>{if(!s.closed)endSession("end");};
-    rec.start();
-  };
-  s.hard=setTimeout(()=>endSession("timeout"),7000);
-  try{wire();}
-  catch(err){
-    // A previous recogniser is still shutting down: give it a moment and try once more.
-    try{s.rec&&s.rec.abort();}catch(_){}
-    setTimeout(()=>{if(s.closed)return;try{wire();}catch(e2){endSession("could not start");}},300);
-  }
+  if(session){closeSession(session,"tap");return;}
+  const s={alts:[],closed:false,lookedUp:false,hard:null,cueTimer:null};session=s;
+  setMic(true);setStatus("One moment…");
+  const synth=window.speechSynthesis;
+  if(!synth||typeof SpeechSynthesisUtterance==="undefined"){listen(s);return;}
+  try{
+    synth.cancel();
+    const u=new SpeechSynthesisUtterance("Which word?");u.rate=0.9;u.volume=0.8;
+    let started=false;const go=()=>{if(started||s.closed)return;started=true;clearTimeout(s.cueTimer);setTimeout(()=>listen(s),450);};
+    u.onend=go;u.onerror=go;
+    s.cueTimer=setTimeout(go,2500); // if the voice never reports back, listen anyway
+    synth.speak(u);logMic("cue");
+  }catch(err){listen(s);}
 }
 
 // Browse
@@ -191,7 +199,7 @@ const initial=decodeURIComponent(location.hash.slice(1))||params.get("q")||param
 if(initial){input.value=initial;lookup(initial,{scroll:false});}
 else{show("dharma",{scroll:false});input.value="";document.title="Gita Lexicon";}
 // The hosting frame may set the hash a moment after load (Siri handoff); check again.
-(function(){const d=$("#diag");if(!d)return;const how=navigator.standalone?"home-screen app":"browser tab";d.textContent=`This page opened as a ${how}. Address received: ${location.href}. Word read from it: ${initial?JSON.stringify(initial):"none"}.`;})();
+(function(){const d=$("#diag");if(!d)return;const how=navigator.standalone?"home-screen app":"browser tab";d.dataset.base=`This page opened as a ${how}. Address received: ${location.href}. Word read from it: ${initial?JSON.stringify(initial):"none"}.`;d.textContent=d.dataset.base;})();
 let lastHashTried=initial;function recheckHash(){const h=decodeURIComponent(location.hash.slice(1)).trim();if(h&&h!==currentKey&&h!==lastHashTried){lastHashTried=h;input.value=h;lookup(h,{scroll:false});}}
 window.addEventListener("pageshow",recheckHash);setTimeout(recheckHash,600);setTimeout(recheckHash,2000);
 })();
