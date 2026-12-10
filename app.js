@@ -122,21 +122,37 @@ let rec=null,listening=false;
 function startListening(){
   if(!SR){setStatus("Speech input is not available here. Open the page directly in Safari or Chrome, or use the Siri shortcut.",true);return;}
   if(listening){try{rec.stop();}catch(_){}return;}
+  // iOS Safari rarely signals the end of speech on its own: take interim results, stop after a short
+  // silence, give up after a few seconds, and when the user taps stop use what was heard so far.
+  let alts=[],done=false,silence=null,hard=null;
+  const clear=()=>{clearTimeout(silence);clearTimeout(hard);};
+  const stop=()=>{try{rec.stop();}catch(_){}};
+  const finish=()=>{
+    if(done)return;done=true;clear();
+    if(!alts.length){setStatus("Did not catch that. Tap the microphone and try again.",true);return;}
+    let chosen=alts[0];
+    for(const a of alts){const m=match(a);if(m.hits.length&&m.hits[0].s<=1){chosen=a;break;}}
+    input.value=chosen;lookup(chosen,{});
+  };
   try{
-    rec=new SR();rec.lang="en-IN";rec.interimResults=false;rec.maxAlternatives=3;rec.continuous=false;
-    rec.onstart=()=>{listening=true;micBtn.classList.add("listening");setStatus("Listening… say the word");};
-    rec.onend=()=>{listening=false;micBtn.classList.remove("listening");if(statusEl.textContent.startsWith("Listening"))setStatus("");};
-    rec.onerror=ev=>{listening=false;micBtn.classList.remove("listening");
+    rec=new SR();rec.lang="en-IN";rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
+    rec.onstart=()=>{listening=true;micBtn.classList.add("listening");setStatus("Listening… say the word");
+      hard=setTimeout(stop,7000);};
+    rec.onend=()=>{listening=false;micBtn.classList.remove("listening");finish();if(statusEl.textContent.startsWith("Listening"))setStatus("");};
+    rec.onerror=ev=>{listening=false;micBtn.classList.remove("listening");clear();
+      if(ev.error==="aborted"||(ev.error==="no-speech"&&alts.length)){finish();return;}
+      done=true;
       const why=ev.error==="not-allowed"||ev.error==="service-not-allowed"?"Microphone access was refused here. Open the page directly in Safari, or use the Siri shortcut.":ev.error==="no-speech"?"Did not catch that. Tap the microphone and try again.":"Speech input failed ("+ev.error+").";
       setStatus(why,true);};
     rec.onresult=ev=>{
-      const alts=[...ev.results[0]].map(r=>r.transcript);
-      let chosen=alts[0];
-      for(const a of alts){const m=match(a);if(m.hits.length&&m.hits[0].s<=1){chosen=a;break;}}
-      input.value=chosen;lookup(chosen,{});
+      const res=ev.results[ev.results.length-1];
+      const got=[...res].map(r=>r.transcript.trim()).filter(Boolean);
+      if(got.length){alts=got;setStatus("Heard: "+alts[0]);}
+      clearTimeout(silence);
+      if(res.isFinal)stop();else silence=setTimeout(stop,900);
     };
     rec.start();
-  }catch(err){setStatus("Speech input could not start here. Use the Siri shortcut instead.",true);}
+  }catch(err){clear();setStatus("Speech input could not start here. Use the Siri shortcut instead.",true);}
 }
 
 // Browse
